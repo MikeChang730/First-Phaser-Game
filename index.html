@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+    <script src="./assets/phaser@3.55.2.min.js"></script>
+    <style type="text/css">
+        body, html {
+            margin: 0px;
+            padding: 0px;
+        }
+
+        *{
+            box-sizing: border-box;
+        }
+
+        header{
+            padding: 20px;
+            width: 100%;
+            
+            display: flex;
+            justify-content: space-around;
+            align-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+
+        header > h3{
+            margin: 0;
+            width: 30%;
+            text-align: center;
+            background-color: bisque;
+        }
+
+        .instruction{
+            width: 30%;
+            height: auto;
+            background-color: bisque;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h3>操作說明</h3>
+        <div class="instruction">
+            <ul>
+                <li>基本操作：W,A,S,D</li>
+                <li>跳躍：空白鍵</li>
+                <li>連按兩下空白鍵可二段跳</li>
+            </ul>
+
+        </div>
+    </header>
+    <script>
+        const config = {
+            type: Phaser.AUTO,
+            width: 640,
+            height: 480,
+            scale: {
+                autoCenter: Phaser.Scale.CENTER_BOTH
+            },
+
+            pixelArt: true,
+            physics: {
+                default: "arcade",
+                arcade: {
+                    gravity: { y: 800 },
+                },
+            },
+            scene: {
+                preload: preload,
+                create: create,
+                update: update,
+            },
+        };
+
+        const game = new Phaser.Game(config);
+        let platforms,
+            player,
+            cursors,
+            emitter,
+            isFlipping = false,
+            sparkle_emitter,
+            shockwave_emitter,
+            jumpCount = 0,
+            wasOnGround = false,
+            didDoubleJump = false;
+
+        function preload() {
+
+            this.load.image("background", "assets/background.png");
+            this.load.image("trees", "assets/trees.png");
+            this.load.image("clouds", "assets/clouds.png");
+            this.load.image("platform", "assets/platform.png");
+            this.load.image("ice-platform", "assets/ice-platform.png");
+            this.load.spritesheet("dude", "assets/dude.png", {
+                frameWidth: 32,
+                frameHeight: 48,
+            });
+
+            //特效素材
+            this.load.image("red", "assets/red.png");
+            this.load.image("blue", "assets/blue.png");
+            this.load.image("jump-ring", "assets/jump-ring.png");
+            this.load.image("drop-down-FX", "assets/drop-down-FX.png");
+            this.load.image("shockwave", "assets/shockwave.png");
+        }
+
+
+        function create() {
+            // 繪製背景天空
+            var sky = this.add.sprite(0, 0, "background").setOrigin(0);
+            
+
+            //CHA 創建角色
+            player = this.physics.add.sprite(config.width / 2, config.height - 100, 'dude');
+            player.setBounce(0.5);
+            player.setCollideWorldBounds(true);
+
+            //CHA 創建按鍵
+            cursors = this.input.keyboard.addKeys('W,A,S,D,SPACE');
+
+            //CHA 創建動畫
+            this.anims.create({
+                key: 'left',
+                frames: this.anims.generateFrameNumbers('dude', { start: 0, end: 3 }),
+                frameRate: 10,
+                repeat: -1
+            })
+
+            this.anims.create({
+                key: 'turn',
+                frames: [{ key: 'dude', frame: 4 }],
+                frameRate: 20
+            });
+
+            this.anims.create({
+                key: 'right',
+                frames: this.anims.generateFrameNumbers('dude', { start: 5, end: 8 }),
+                frameRate: 10,
+                repeat: -1
+            });
+
+            // FX 創建角色跳躍粒子效果
+            const particles = this.add.particles('jump-ring');
+
+            emitter = particles.createEmitter({
+                speed: 50,
+                angle: 90,
+                alpha: { start: 0.5, end: 0 },
+                scale: { start: 0.02, end: 0.05 },
+                blendMode: 'ADD',
+                lifespan: 600,
+                gravityY: 5,
+                on: false // 預設關閉發射器，我們將手動觸發
+            });
+
+            // FX 創建角色二段跳效果
+            const sparkle = this.add.particles('red');
+
+            sparkle_emitter = sparkle.createEmitter({
+                speed: 50,
+                // angle: 90,
+                alpha: {start: 1, end: 0},
+                scale: {start: 0.2, end: 0},
+                blendMode: 'ADD',
+                lifespan: 600,
+                gravityY: 5,
+                on: false
+                
+            })
+
+            // FX 創建角色落地震波效果
+            const shockwave = this.add.particles('shockwave');
+
+            shockwave_emitter = shockwave.createEmitter({
+                speed: 150,
+                angle: 0,
+                scale: {start: 0, end: 0.9},
+                alpha: {start: 1, end: 0},
+                lifespan: 400,
+                on: false,
+            })
+
+            
+
+        }
+
+
+
+        function update() {
+            //----CHA 創建角色移動控制----//
+            let isTouch = player.body.touching.down || player.body.blocked.down; //變數判斷player是否在空中
+
+            // 偵測角色是否剛落地
+            if (isTouch && !wasOnGround) { // 剛落地
+                if (didDoubleJump) {
+                    this.cameras.main.shake(100, 0.005); // 晃動 100ms，強度 0.01
+                    shockwave_emitter.emitParticleAt(player.x, player.y, 1);
+                    didDoubleJump = false; // 重置二段跳旗標
+                }
+            }
+
+            if (isTouch) {
+                jumpCount = 0;
+                didDoubleJump = false; // 在地面上時，確保旗標為 false
+                sparkle_emitter.stop();
+                sparkle_emitter.stopFollow(player);
+            }
+
+            if (!isFlipping) {
+                if (cursors.A.isDown) {
+                    player.setVelocityX(-160);
+                    player.anims.play('left', true);
+                }
+                else if (cursors.D.isDown) {
+                    player.setVelocityX(160);
+                    player.anims.play('right', true);
+                }
+                else {
+                    if (player.body.blocked.down) {
+                        player.setVelocityX(0);
+                        player.anims.play('turn');
+                        
+                    }
+                }
+            }
+
+            //判斷式判斷是否按下空白鍵，再根據方向鍵改變旋轉方向
+            if (Phaser.Input.Keyboard.JustDown(cursors.SPACE) && jumpCount < 2) {
+
+                console.log(jumpCount);
+                console.log(player.angle);
+
+                player.setAngle(0);
+
+                
+
+                jumpCount++;
+                if (jumpCount === 2) {
+                    didDoubleJump = true;
+                }
+
+                isFlipping = true;
+                player.setVelocityY(-500);
+
+                var turnAngle = 0;
+                if (cursors.A.isDown) {
+                    turnAngle = -360;
+                }
+                else if (cursors.D.isDown) {
+                    turnAngle = 360;
+                }
+                else {
+                    turnAngle = 0; // 預設向前翻轉
+                }
+
+                this.tweens.add({
+                    targets: player,
+                    angle: turnAngle, // 疊加角度
+                    duration: 600,
+                    onComplete: () => {
+                        player.setAngle(0);
+                        isFlipping = false;
+                    }
+                })
+
+                // emitter.explode(1, player.x, player.y);
+                if (jumpCount > 1) {
+                    emitter.emitParticleAt(player.x, player.y, 1);
+                    console.log("sparkle");
+                    sparkle_emitter.start();
+                    sparkle_emitter.startFollow(player);
+                }
+            }
+            // 在 update 的最後更新上一幀的狀態
+            wasOnGround = isTouch;
+        }
+    </script>
+</body>
+
+</html>
