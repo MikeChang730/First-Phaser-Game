@@ -196,7 +196,7 @@
             //----CHA 創建角色移動控制----//
             let isTouch = player.body.touching.down || player.body.blocked.down; //變數判斷player是否在空中
 
-            // 偵測角色是否剛落地
+            // 
             if (isTouch && !wasOnGround) { // 剛落地
                 if (didDoubleJump) {
                     this.cameras.main.shake(100, 0.005); // 晃動 100ms，強度 0.01
