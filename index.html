@@ -7,19 +7,20 @@
     <title>Document</title>
     <script src="./assets/phaser@3.55.2.min.js"></script>
     <style type="text/css">
-        body, html {
+        body,
+        html {
             margin: 0px;
             padding: 0px;
         }
 
-        *{
+        * {
             box-sizing: border-box;
         }
 
-        header{
+        header {
             padding: 20px;
             width: 100%;
-            
+
             display: flex;
             justify-content: space-around;
             align-content: center;
@@ -27,14 +28,14 @@
             flex-direction: column;
         }
 
-        header > h3{
+        header>h3 {
             margin: 0;
             width: 30%;
             text-align: center;
             background-color: bisque;
         }
 
-        .instruction{
+        .instruction {
             width: 30%;
             height: auto;
             background-color: bisque;
@@ -44,43 +45,112 @@
 
 <body>
 
-    <header>
+    <!-- <header>
         <h3>操作說明</h3>
         <div class="instruction">
             <ul>
                 <li>基本操作：W,A,S,D</li>
                 <li>跳躍：空白鍵</li>
                 <li>連按兩下空白鍵可二段跳</li>
-                
+
             </ul>
 
         </div>
-    </header>
+    </header> -->
     <script>
 
-        class GameScene extends Phaser.Scene{
-            constructor (){
+        class GameScene extends Phaser.Scene {
+            constructor() {
                 super("game");
             }
 
-            preload(){
+            preload() {
+                //導入素材
                 this.load.image('sky', 'assets/background.png');
                 this.load.image('dude', 'assets/dude.png');
                 this.load.image('clouds', 'assets/clouds.png');
                 this.load.image('ice-platform', 'assets/ice-platform.png');
                 this.load.image('platform', 'assets/platform.png');
+                this.load.image('bounce-platform', 'assets/platform.png');
                 this.load.image('trees', 'assets/trees.png');
                 this.load.image('blue', 'assets/blue.png');
                 this.load.image('red', 'assets/red.png');
             }
 
-            create(){
+            create() {
+                this.initWorld();
+                this.createBackground();
+                this.createPlatforms();
+            }
+
+            update() {
 
             }
 
-            update(){
+            //初始化世界
+            initWorld() {
+                this.physics.world.setBounds(0, 0, 640, 2000);
+            }
+
+            createBackground() {
+                this.sky = this.add.tileSprite(
+                    320,
+                    240,
+                    640,
+                    480,
+                    'clouds',
+                )
+
+                //設定背景不跟隨鏡頭滑動
+                this.sky.setScrollFactor(0);
+                this.add.sprite(0, 1906, 'trees').setOrigin(0);
+            }
+
+            createPlatforms() {
+                this.platforms = this.physics.add.group({
+                    immovable: true,
+                    allowGravity: false
+                })
+
+                let x = 0, y = 64; //設定平台初始位置
+
+                for (let i = 0; i < 20; i++) {
+                    let type; //平台種類
+
+                    if (i % 5 == 0) {
+                        type = "bounce-platform";
+                    }
+
+                    else if (i % 2 == 0){
+                        type = "ice-platform";
+                    }
+
+                    else{
+                        type = "platform";
+                    }
+
+                    let p = this.platforms
+                            .create(x, y, type)
+                            .setVelocityX(Phaser.Math.Between(100,150)) //隨機設定平台水平速度
+                            .setOrigin(0); //左上角對齊
+                    
+                    console.log(p);
+                    
+                    if(Math.random() > 0.5){
+                        p.body.velocity.x *= -1;
+                    }
+
+                    x += 200; //平台間距
+
+                    if(x > 600){// 如果X超過600就換行
+                        x = 0;
+                        y += 104; 
+                    }
+                }
 
             }
+
+
         }
 
         const config = {
@@ -90,6 +160,8 @@
             scale: {
                 autoCenter: Phaser.Scale.CENTER_BOTH
             },
+
+            backgroundColor: '#2f9acc',
 
             pixelArt: true,
             physics: {
@@ -102,7 +174,7 @@
         };
 
         const game = new Phaser.Game(config);
-        
+
     </script>
 </body>
 
